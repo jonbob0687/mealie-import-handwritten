@@ -104,6 +104,7 @@ def bench(
                     f"{name}  {result.photo}  cards {result.cards}  {result.seconds:.0f}s"
                     f"  char errors {percent(result.char_error)}"
                     f"  word errors {percent(result.word_error)}"
+                    f"  wrong numbers {'-' if result.wrong_numbers is None else result.wrong_numbers}"
                     + (f"  ({', '.join(notes)})" if notes else "")
                 )
         except (ollama.ResponseError, ConnectionError, httpx.HTTPError) as error:

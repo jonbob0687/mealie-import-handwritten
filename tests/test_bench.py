@@ -1,7 +1,7 @@
 import pytest
 from PIL import Image
 
-from mealie_import_handwritten.bench import error_rates, run_bench
+from mealie_import_handwritten.bench import error_rates, number_errors, run_bench
 from mealie_import_handwritten.recognize import Transcript
 
 
@@ -12,6 +12,13 @@ def test_error_rates():
     assert words == pytest.approx(1 / 3)
     with pytest.raises(ValueError):
         error_rates("  ", "x")
+
+
+def test_number_errors():
+    assert number_errors("1 1/2 c, bake 45-55 min at 325°F", "1½ c, bake 45-55 min at 325°F") == 0
+    assert error_rates("1 1/2 c", "1½ c") == (0, 0)
+    assert number_errors("1 2/3 cups", "1 ½ cups") == 1
+    assert number_errors("2 eggs, 1 c milk", "2 eggs, c milk") == 1
 
 
 def test_readings_are_saved_and_rescored(tmp_path):

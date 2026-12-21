@@ -7,6 +7,7 @@ correct transcription and turns on accuracy scores for it.
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,9 +28,24 @@ def edit_distance(a: Sequence, b: Sequence) -> int:
     return previous[-1]
 
 
+def _tidy(text: str) -> str:
+    """Ignore layout, and treat ½ and 1/2 as the same."""
+    text = re.sub(r"(?<=\d)(?=[¼-¾⅐-⅞])", " ", text)
+    text = unicodedata.normalize("NFKC", text).replace("\u2044", "/")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def number_errors(truth: str, guess: str) -> int:
+    """Count wrong, missing or extra numbers: the mistakes that ruin a recipe."""
+    truth_numbers, guess_numbers = (
+        re.findall(r"\d+/\d+|\d+(?:\.\d+)?", _tidy(text)) for text in (truth, guess)
+    )
+    return edit_distance(truth_numbers, guess_numbers)
+
+
 def error_rates(truth: str, guess: str) -> tuple[float, float]:
     """Character and word error rates. Case counts, because T and t mean different spoons."""
-    truth, guess = (re.sub(r"\s+", " ", text).strip() for text in (truth, guess))
+    truth, guess = _tidy(truth), _tidy(guess)
     if not truth:
         raise ValueError("the correct transcription is empty")
     truth_words, guess_words = truth.split(), guess.split()
@@ -49,6 +65,7 @@ class BenchResult:
     cached: bool
     char_error: float | None
     word_error: float | None
+    wrong_numbers: int | None
     text_file: Path
 
 
@@ -93,9 +110,13 @@ def run_bench(
                 text_file.write_text(data["text"], "utf-8")
 
             truth = answers / f"{photo.stem}.txt"
-            rates = (None, None)
+            scores = (None, None, None)
             if truth.exists():
-                rates = error_rates(truth.read_text("utf-8-sig"), data["text"])
+                answer = truth.read_text("utf-8-sig")
+                scores = (
+                    *error_rates(answer, data["text"]),
+                    number_errors(answer, data["text"]),
+                )
             yield BenchResult(
                 photo.name,
                 model,
@@ -103,6 +124,6 @@ def run_bench(
                 data["seconds"],
                 data["truncated"],
                 cached,
-                *rates,
+                *scores,
                 text_file,
             )
