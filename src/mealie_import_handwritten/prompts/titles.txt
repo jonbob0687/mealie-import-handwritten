@@ -1,0 +1,10 @@
+Below is text copied from one page of handwritten recipes, with a number before each line.
+
+Find the lines that are the name of a dish and start a new recipe, such as "Apple Pie" or "Mom's Chili".
+
+These are NOT recipe names:
+- headings for part of a recipe, such as "For the sauce:", "Dough:", "Topping" or "Directions"
+- ingredients, instructions, servings, times, or notes such as "(continued)"
+
+A page can have one recipe name, several, or none. If the page carries on a recipe from the page before, its first lines have no name. Reply with the line numbers only; use an empty list if there are none.
+

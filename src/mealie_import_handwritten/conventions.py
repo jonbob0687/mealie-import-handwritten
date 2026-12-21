@@ -30,7 +30,7 @@ _UNITS = {
     "gram": "g gm gms gram grams",
     "kilogram": "kg kilogram kilograms",
     "milliliter": "ml milliliter milliliters",
-    "liter": "l liter liters",
+    "liter": "liter liters",
     "package": "pkg pkgs pkge package packages",
     "can": "can cans",
     "dozen": "doz dozen",
@@ -77,6 +77,7 @@ class Quantity:
     high: Fraction | None  # set for ranges such as 6-8
     unit: str | None
     rest: str
+    bare_t: bool = False  # written as only T or t, which are easy to misread
 
 
 def parse_quantity(line: str) -> Quantity | None:
@@ -90,16 +91,17 @@ def parse_quantity(line: str) -> Quantity | None:
     if low is None:
         return None
     rest = text[match.end() :]
-    unit = None
+    unit, bare_t = None, False
     if word := re.match(r"([A-Za-z]+)\b\.?\s*", rest):
         name = word[1]
         if name in ("T", "t"):
+            bare_t = True
             unit = "tablespoon" if name == "T" else "teaspoon"
         else:
             unit = _UNIT_BY_WORD.get(name.lower())
         if unit:
             rest = rest[word.end() :]
-    return Quantity(low, high, unit, rest.strip())
+    return Quantity(low, high, unit, rest.strip(), bare_t)
 
 
 def oven_temperatures(text: str) -> list[int]:

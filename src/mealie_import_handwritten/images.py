@@ -189,6 +189,13 @@ def limit_size(image: np.ndarray, max_edge: int) -> np.ndarray:
     return cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
 
+def shareable_copy(path: Path, target: Path, max_edge: int = 3000) -> Path:
+    """Write the whole photo, upright and without metadata such as GPS."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(limit_size(load_photo(path), max_edge)).save(target, quality=85)
+    return target
+
+
 def prepare_photo(path: Path, out_dir: Path, max_edge: int = 1600) -> list[Path]:
     """Write one cleaned JPEG per page or card found in the photo and return their paths."""
     photo = load_photo(path)

@@ -1,0 +1,11 @@
+Below is a handwritten recipe, copied word for word. Sort it into fields.
+
+Rules:
+- Use only words from the text. Copy them exactly: never correct, expand, convert, complete or invent anything. Keep abbreviations and capital letters as they are.
+- Every word of the text belongs in exactly one field.
+- ingredients: one entry for each ingredient, with its amount. Join an ingredient that continues on the next line. If two ingredients were written side by side on one line, make two entries.
+- steps: the instructions. If they are numbered, one entry for each number, without the number. Otherwise one entry for each paragraph. Join lines that belong together.
+- section: the heading above a group of ingredients or steps, such as "For the sauce". Leave it empty if there is none.
+- servings, prep_time, cook_time, total_time: only if stated for the whole recipe. Otherwise leave them empty. A time inside an instruction stays in the instruction.
+- notes: everything else, such as where the recipe came from or personal comments.
+

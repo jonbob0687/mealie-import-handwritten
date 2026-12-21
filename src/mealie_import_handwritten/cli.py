@@ -1,6 +1,7 @@
 """Command line interface."""
 
 import sys
+import time
 from typing import Annotated
 
 import httpx
@@ -11,6 +12,8 @@ from pydantic import ValidationError
 from .bench import run_bench
 from .config import Settings, check_local_model
 from .doctor import run_checks
+from .mealie import Mealie
+from .pipeline import Uploads, build_recipes, save_previews, upload
 from .recognize import Recognizer
 
 BENCH_MODELS = ["qwen3-vl:4b-instruct", "qwen3-vl:8b-instruct", "gemma4:e4b-it-qat"]
@@ -119,3 +122,74 @@ def bench(
             typer.echo(f"    transcripts: {results[0].text_file.parent}\n")
     if failed:
         raise typer.Exit(1)
+
+
+def _import_once(settings: Settings, dry_run: bool, limit: int | None, redo: str | None) -> bool:
+    model = Recognizer(settings.ollama_host, settings.ollama_model)
+    try:
+        recipes = build_recipes(settings, settings.photos(), model, typer.echo)
+    except (ollama.ResponseError, ConnectionError, httpx.HTTPError) as error:
+        typer.echo(f"Ollama failed: {error}. Finished photos are saved; run again.", err=True)
+        return False
+    folder = save_previews(settings, recipes)
+    typer.echo(f"\n{len(recipes)} recipes. Previews: {folder}")
+    if dry_run:
+        for recipe in recipes:
+            flags = len(recipe.draft.flags)
+            typer.echo(f"  {recipe.draft.title}" + (f"  ({flags} to check)" if flags else ""))
+        return True
+    mealie = Mealie(settings.mealie_url, settings.mealie_api_token.get_secret_value())
+    done, failed = upload(settings, recipes, mealie, model.model, typer.echo, limit, redo)
+    typer.echo(f"Uploaded {done}, failed {failed}. Review them in Mealie under 'needs-review'.")
+    return not failed
+
+
+@app.command()
+def run(
+    dry_run: Annotated[bool, typer.Option(help="Stop before uploading; write previews.")] = False,
+    limit: Annotated[int | None, typer.Option(min=1, help="Upload at most this many.")] = None,
+    redo: Annotated[
+        str | None,
+        typer.Option(help="Upload recipes with this in the title again, once deleted in Mealie."),
+    ] = None,
+    watch: Annotated[bool, typer.Option(help="Keep running and pick up new photos.")] = False,
+) -> None:
+    """Read all photos and upload new recipes to Mealie, tagged for review."""
+    settings = load_settings()
+    settings.create_folders()
+    if not dry_run and not (settings.mealie_url and settings.mealie_api_token):
+        typer.echo("Set MEALIE_URL and MEALIE_API_TOKEN in .env, or use --dry-run.", err=True)
+        raise typer.Exit(2)
+    if not watch:
+        if not _import_once(settings, dry_run, limit, redo):
+            raise typer.Exit(1)
+        return
+
+    def snapshot() -> list[tuple]:
+        return [(path, path.stat().st_size) for path in settings.photos()]
+
+    typer.echo("Watching for photos. Press Ctrl+C to stop.")
+    finished: list[tuple] = []
+    try:
+        while True:
+            current = snapshot()
+            if current != finished:
+                # Wait until copying has stopped, so a recipe's next page is not left behind.
+                time.sleep(60)
+                if snapshot() == current and _import_once(settings, dry_run, limit, redo):
+                    finished = current
+            else:
+                time.sleep(15)
+    except KeyboardInterrupt:
+        typer.echo("Stopped.")
+
+
+@app.command()
+def status() -> None:
+    """Show what has been uploaded to Mealie."""
+    settings = load_settings()
+    records = Uploads(settings.work / "uploads.json").all()
+    typer.echo(f"{len(settings.photos())} photos, {len(records)} recipes sent to Mealie")
+    for record in records:
+        state = "uploaded" if record["complete"] else "UNFINISHED; run again"
+        typer.echo(f"  {record['title']}: {state} ({record['slug']})")

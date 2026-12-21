@@ -4,28 +4,37 @@ Import phone photos of handwritten recipes into a self-hosted [Mealie](https://m
 Handwriting is read by a vision model running on your own hardware through
 [Ollama](https://ollama.com). Photos and recipes are never sent to a cloud service.
 
-> **Status: early development.** Photo preparation, transcription and model comparison work.
-> Turning transcripts into recipes and uploading them to Mealie are not built yet.
+> **Status: early development.** Works end to end, but has been tried on only a small set of
+> recipes. Always compare the result with the photo.
 
-## What works today
+## What it does
 
-- Reads JPEG, PNG, WebP and HEIC photos.
-- Recipe notebooks: finds the page and crops off the slice of the facing page.
-- Recipe cards: finds one or several cards in a photo, separates and straightens them.
-- Softens shadows and removes GPS and other metadata from the working copies.
-- Transcribes each page exactly as written, and compares models for speed and accuracy.
+1. **Prepares** each photo (JPEG, PNG, WebP or HEIC): turns it upright, softens shadows, and crops to
+   the page. In an open book it cuts off the slice of the facing page. Several recipe cards in one
+   photo are separated.
+2. **Reads** each page word for word with the vision model.
+3. **Splits and joins:** a page can hold several recipes, and a recipe can run over several pages.
+4. **Sorts** the words into ingredients, steps, times and servings, then checks that no words were
+   added or lost.
+5. **Uploads** to Mealie, tagged `handwritten` and `needs-review`, with the page as the cover, the
+   photos attached (without GPS or other metadata), and the original transcription in a note.
 
-## Planned
+### Review every recipe
 
-Join recipes that run across pages, split pages that hold several recipes, expand abbreviations,
-flag doubtful readings, and upload to Mealie tagged `needs-review` with the original photo attached.
+Models misread handwriting without noticing. The most common mistake so far is a whole number in front
+of a fraction: `1 1/2` read as `1/2`. **Check every amount against the attached photo before you remove
+the `needs-review` tag.** The tool does not guess on your behalf:
+
+- A lone `T` or `t` (tablespoon or teaspoon) stays as written and is listed under "Please check".
+- Ranges, unreadable amounts and units your Mealie does not know stay as plain text.
+- Existing recipes in Mealie are never changed.
 
 ## Requirements
 
 - Python 3.11 or newer
 - Ollama with a vision model. It runs without a GPU, but expect minutes per page. A computer with a
   GPU elsewhere on your network can do the work: set `OLLAMA_HOST` to its address.
-- A Mealie server and an API token (needed once uploading is available)
+- A Mealie server and an API token from a user who may organize recipes (to create the tags)
 
 ## Setup
 
@@ -50,9 +59,25 @@ recipe-import doctor
 
 `.env` is ignored by git. Run commands from the folder that contains it.
 
+## Use
+
+Put photos in `RECIPE_WORKDIR`, then:
+
+```sh
+recipe-import run --dry-run    # read everything, write previews to work/preview, upload nothing
+recipe-import run --limit 1    # upload one recipe to see how it looks
+recipe-import run              # upload the rest
+recipe-import run --watch      # keep running and pick up new photos
+recipe-import status           # what has been uploaded
+```
+
+Finished work is saved, so you can stop and run again at any time. To upload a recipe again, delete it
+in Mealie and use `recipe-import run --redo "part of the title"`.
+
 ## Taking photos
 
-- Photograph every page, in order. For a notebook, fill the frame with one page at a time.
+- Photograph every page, in order: photos are read in file name order, and a page without a recipe
+  name continues the recipe before it. Use subfolders to keep collections apart. For a notebook, fill the frame with one page at a time.
 - Use a plain, darker background, even light, and hold the phone directly above the page.
 
 ## Comparing models
