@@ -26,6 +26,7 @@ local vision model. This repository is **public**.
 - `structure.py` transcripts -> recipes. The model finds titles and sorts words into fields; code
   checks that no words were added or lost. Raise `SORTING_VERSION` after changing it.
 - `conventions.py` amounts, units and temperatures; `mealie.py` API client and recipe body
+- `foods.py` links ingredients to existing Mealie foods; never creates foods, never drops words
 - `pipeline.py` runs the stages and saves results in `RECIPE_WORKDIR/work`. `uploads.json` there is
   what prevents duplicate uploads, so never delete it.
 - `bench.py` model comparison. Saved readings are keyed on photo, image size and prompt.

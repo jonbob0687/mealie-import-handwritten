@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from mealie_import_handwritten.config import Settings
+from mealie_import_handwritten.foods import Foods
 from mealie_import_handwritten.mealie import Mealie, ingredient, recipe_content
 from mealie_import_handwritten.pipeline import Recipe, build_recipes, upload
 from mealie_import_handwritten.recognize import Transcript
@@ -45,6 +46,8 @@ class FakeServer:
             return httpx.Response(201, json=self.tags[-1])
         if path == "/api/units":
             return httpx.Response(200, json={"items": [CUP]})
+        if path == "/api/foods":
+            return httpx.Response(200, json={"items": [{"id": "f1", "name": "water"}]})
         if path == "/api/recipes":
             slug = json.loads(request.content)["name"].lower()
             self.recipes[slug] = {"settings": {"public": True, "showAssets": False}}
@@ -99,7 +102,7 @@ def send(settings, mealie, recipe, **options):
     ],
 )
 def test_ingredient(text, quantity, unit, note):
-    made = ingredient(text, UNITS)
+    made = ingredient(text, UNITS, Foods([]))
     assert (made["quantity"], (made["unit"] or {}).get("name"), made["note"]) == (
         quantity,
         unit,
@@ -110,7 +113,7 @@ def test_ingredient(text, quantity, unit, note):
 
 def test_recipe_content():
     draft = Draft("key", "Stew", ["a", "b"], flags=["Look here"])
-    content = recipe_content(draft, ORGANIZED, UNITS, [], "m")
+    content = recipe_content(draft, ORGANIZED, UNITS, Foods([]), [], "m")
     assert [i.get("title") for i in content["recipeIngredient"]] == ["Broth", None]
     assert content["recipeYield"] == "Serves 4-6" and "recipeServings" not in content
     assert content["performTime"] == "1 hr" and content["prepTime"] is None
@@ -125,6 +128,8 @@ def test_upload_once(server, mealie, settings):
     recipe = make_recipe("1.jpg", "2.jpg")
     assert send(settings, mealie, recipe)[0] == (1, 0)
     stew = server.recipes["stew"]
+    first = stew["recipeIngredient"][0]
+    assert (first["quantity"], first["unit"]["id"], first["food"]["id"]) == (2, "u1", "f1")
     assert {tag["name"] for tag in stew["tags"]} == {"handwritten", "needs-review"}
     assert stew["settings"] == {"public": True, "showAssets": True}
     assert server.calls.count("POST /api/recipes/stew/assets") == 2

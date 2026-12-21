@@ -188,7 +188,7 @@ def upload(
 ) -> tuple[int, int]:
     """Upload recipes that are not in Mealie yet. Returns how many were uploaded and failed."""
     uploads = Uploads(settings.work / "uploads.json")
-    tags = units = None
+    tags = units = foods = None
     done = failed = 0
     for recipe in recipes:
         draft = recipe.draft
@@ -210,14 +210,14 @@ def upload(
             if limit is not None and done + failed >= limit:
                 break
             if tags is None:
-                tags, units = mealie.tags(), mealie.units()
+                tags, units, foods = mealie.tags(), mealie.units(), mealie.foods()
             if record is None:
                 # Saved at once: if anything fails below, the next run continues this recipe.
                 record = {"slug": mealie.create(draft.title), "title": draft.title}
                 record |= {"complete": False, "photos": [], "attached": []}
                 uploads.put(draft.key, record)
             slug = record["slug"]
-            mealie.fill(slug, recipe_content(draft, recipe.organized, units, tags, model))
+            mealie.fill(slug, recipe_content(draft, recipe.organized, units, foods, tags, model))
             mealie.set_cover(slug, settings.recipe_workdir / draft.pages[0].image)
             for page in draft.pages:
                 if page.photo in record["attached"]:

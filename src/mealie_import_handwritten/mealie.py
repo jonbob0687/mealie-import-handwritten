@@ -1,5 +1,6 @@
 """Create recipes in Mealie. Existing recipes are never changed."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import httpx
 
 from .conventions import parse_quantity
+from .foods import Foods
 from .structure import Draft, Organized
 
 TAGS = ("handwritten", "needs-review")
@@ -63,6 +65,9 @@ class Mealie:
                     found.setdefault(name.lower(), unit)
         return found
 
+    def foods(self) -> Foods:
+        return Foods(self._call("GET", "/api/foods", params={"perPage": -1})["items"])
+
     def exists(self, slug: str) -> bool:
         try:
             reply = self._http.get(f"/api/recipes/{slug}")
@@ -99,19 +104,26 @@ class Mealie:
         )
 
 
-def ingredient(text: str, units: dict[str, dict]) -> dict:
-    """Use Mealie's amount and unit fields when the line is clear. Otherwise keep it as text."""
+def ingredient(text: str, units: dict[str, dict], foods: Foods) -> dict:
+    """Use Mealie's amount, unit and food fields when the line is clear. Otherwise keep the text."""
+
+    def with_food(line: dict) -> dict:
+        found = foods.match(line["note"])
+        return line | {"food": found.food, "note": found.note} if found else line
+
     as_text = {"quantity": None, "unit": None, "food": None, "note": text, "originalText": text}
     amount = parse_quantity(text)
+    if amount is None and not re.search(r"\d|\[\?\]", text):
+        return with_food(as_text)  # such as "salt to taste"
     if amount is None or amount.high is not None or "[?]" in text or not amount.rest:
         return as_text
     if amount.unit is None:
-        return as_text | {"quantity": float(amount.low), "note": amount.rest}
+        return with_food(as_text | {"quantity": float(amount.low), "note": amount.rest})
     # A bare T or t is not converted, because a misread capital changes the amount threefold.
     unit = units.get(amount.unit)
     if amount.bare_t or unit is None:
         return as_text
-    return as_text | {"quantity": float(amount.low), "unit": unit, "note": amount.rest}
+    return with_food(as_text | {"quantity": float(amount.low), "unit": unit, "note": amount.rest})
 
 
 def _entries(entries: list, make: Callable[[str], dict]) -> list[dict]:
@@ -126,7 +138,12 @@ def _entries(entries: list, make: Callable[[str], dict]) -> list[dict]:
 
 
 def recipe_content(
-    draft: Draft, recipe: Organized, units: dict[str, dict], tags: list[dict], model: str
+    draft: Draft,
+    recipe: Organized,
+    units: dict[str, dict],
+    foods: Foods,
+    tags: list[dict],
+    model: str,
 ) -> dict:
     """Build the body for Mealie's recipe update."""
     notes = [{"title": "Note", "text": text} for text in recipe.notes if text.strip()]
@@ -137,7 +154,9 @@ def recipe_content(
     servings = recipe.servings.strip()
     digits = "".join(c if c.isdigit() else " " for c in servings).split()
     content = {
-        "recipeIngredient": _entries(recipe.ingredients, lambda text: ingredient(text, units)),
+        "recipeIngredient": _entries(
+            recipe.ingredients, lambda text: ingredient(text, units, foods)
+        ),
         "recipeInstructions": _entries(recipe.steps, lambda text: {"text": text}),
         "notes": notes,
         "tags": tags,

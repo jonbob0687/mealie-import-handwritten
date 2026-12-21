@@ -27,6 +27,8 @@ the `needs-review` tag.** The tool does not guess on your behalf:
 
 - A lone `T` or `t` (tablespoon or teaspoon) stays as written and is listed under "Please check".
 - Ranges, unreadable amounts and units your Mealie does not know stay as plain text.
+- Foods are matched to those already in Mealie, and new ones are never created. Without a clear match
+  the name stays in the note. If you often see that, add the name as an alias of the right food.
 - Existing recipes in Mealie are never changed.
 
 ## Requirements
