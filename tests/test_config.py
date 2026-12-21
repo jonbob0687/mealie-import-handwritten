@@ -29,7 +29,29 @@ def test_refuses_workdir_inside_a_git_repo(tmp_path):
 def test_creates_folders(tmp_path):
     settings = make(recipe_workdir=tmp_path / "photos")
     settings.create_folders()
-    assert settings.inbox.is_dir() and settings.work.is_dir() and settings.bench.is_dir()
+    assert settings.work.is_dir() and settings.bench.is_dir()
+
+
+def test_photos_leave_out_working_files(tmp_path):
+    for name in ("b.jpg", "a.HEIC", "pie/1.png", "work/crop.jpg", "bench/x.jpg", "notes.txt"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.touch()
+    found = make(recipe_workdir=tmp_path).photos()
+    assert {path.relative_to(tmp_path).as_posix() for path in found} == {
+        "b.jpg",
+        "a.HEIC",
+        "pie/1.png",
+    }
+
+
+def test_explains_backslashes_in_double_quotes(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text('RECIPE_WORKDIR="C:\\tmp\\recipes"\n')
+    with pytest.raises(ValidationError, match="single quotes"):
+        Settings(_env_file=env)
+    env.write_text("RECIPE_WORKDIR='C:\\tmp\\recipes'\n")
+    assert Settings(_env_file=env).recipe_workdir.name.endswith("recipes")
 
 
 def test_token_is_not_shown(tmp_path):

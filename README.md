@@ -42,7 +42,7 @@ recipe-import doctor
 
 | Setting | Meaning |
 |---|---|
-| `RECIPE_WORKDIR` | Folder for photos and working files, outside any git repository |
+| `RECIPE_WORKDIR` | Folder that holds your photos, outside any git repository. Working files go in its `work` subfolder. For Windows paths use forward slashes or single quotes, not double quotes |
 | `MEALIE_URL` | Address of your Mealie server |
 | `MEALIE_API_TOKEN` | Created in Mealie at `/user/profile/api-tokens` |
 | `OLLAMA_HOST` | Address of Ollama; defaults to this computer |
@@ -57,8 +57,8 @@ recipe-import doctor
 
 ## Comparing models
 
-Put 5-10 photos in `RECIPE_WORKDIR/bench`. To score accuracy, add a text file with the correct
-transcription next to a photo, using the same name (`pie.jpg` and `pie.txt`).
+To score accuracy, put a text file with the correct transcription of a photo in
+`RECIPE_WORKDIR/bench`, using the same name (`bench/pie.txt` for `pie.jpg`).
 
 ```sh
 recipe-import bench                                      # default models

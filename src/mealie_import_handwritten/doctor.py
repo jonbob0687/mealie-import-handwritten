@@ -7,7 +7,6 @@ import httpx
 import ollama
 
 from .config import Settings
-from .images import is_photo
 
 
 @dataclass(frozen=True)
@@ -58,7 +57,8 @@ def check_mealie(settings: Settings) -> Check:
 
 def run_checks(settings: Settings) -> Iterator[Check]:
     settings.create_folders()
-    count = sum(is_photo(path) for path in settings.inbox.rglob("*"))
-    yield Check("Photo folder", True, f"{settings.inbox} ({count} photos)")
+    yield Check(
+        "Photo folder", True, f"{settings.recipe_workdir} ({len(settings.photos())} photos)"
+    )
     yield check_ollama(settings)
     yield check_mealie(settings)

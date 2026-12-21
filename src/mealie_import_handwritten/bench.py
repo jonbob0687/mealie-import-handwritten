@@ -1,7 +1,7 @@
 """Compare models on sample photos.
 
-Photos go in RECIPE_WORKDIR/bench. A text file with the same name as a photo (pie.jpg, pie.txt)
-holds the correct transcription and turns on accuracy scores for it.
+A text file in RECIPE_WORKDIR/bench with the same name as a photo (pie.txt for pie.jpg) holds the
+correct transcription and turns on accuracy scores for it.
 """
 
 import hashlib
@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .images import is_photo, prepare_photo
+from .images import prepare_photo
 from .recognize import TRANSCRIBE_PROMPT, Transcript
 
 
@@ -59,16 +59,15 @@ def _fingerprint(photo: Path, max_edge: int) -> str:
 
 
 def run_bench(
-    samples: Path,
+    photos: Sequence[Path],
+    answers: Path,
     out: Path,
     models: Sequence[str],
     transcriber: Callable[[str], Callable[[Path], Transcript]],
     max_edge: int = 1600,
     rerun: bool = False,
-    match: str = "",
 ) -> Iterator[BenchResult]:
     """Yield one result per model and photo, reusing saved readings when nothing changed."""
-    photos = sorted(path for path in samples.iterdir() if is_photo(path) and match in path.name)
     for model in models:
         # One model at a time, so Ollama does not keep reloading them.
         transcribe = transcriber(model)
@@ -93,7 +92,7 @@ def run_bench(
                 saved.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
                 text_file.write_text(data["text"], "utf-8")
 
-            truth = photo.with_suffix(".txt")
+            truth = answers / f"{photo.stem}.txt"
             rates = (None, None)
             if truth.exists():
                 rates = error_rates(truth.read_text("utf-8-sig"), data["text"])

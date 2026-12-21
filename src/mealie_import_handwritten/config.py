@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .images import is_photo
+
 
 def check_local_model(name: str) -> str:
     """Reject Ollama models that run on Ollama's servers instead of locally."""
@@ -30,6 +32,11 @@ class Settings(BaseSettings):
     @field_validator("recipe_workdir")
     @classmethod
     def _outside_git(cls, value: Path) -> Path:
+        if any(ord(char) < 32 for char in str(value)):
+            raise ValueError(
+                "contains a control character. Inside double quotes a backslash is special, so "
+                "C:\\tmp becomes C:<tab>mp. Use single quotes or forward slashes"
+            )
         path = value.expanduser().resolve()
         for folder in (path, *path.parents):
             if (folder / ".git").exists():
@@ -58,9 +65,14 @@ class Settings(BaseSettings):
     def _local_model(cls, value: str) -> str:
         return check_local_model(value)
 
-    @property
-    def inbox(self) -> Path:
-        return self.recipe_workdir / "inbox"
+    def photos(self) -> list[Path]:
+        """All photos in the folder and its subfolders, leaving out the tool's own folders."""
+        own = (self.work, self.bench)
+        return sorted(
+            path
+            for path in self.recipe_workdir.rglob("*")
+            if is_photo(path) and not any(path.is_relative_to(folder) for folder in own)
+        )
 
     @property
     def work(self) -> Path:
@@ -71,5 +83,5 @@ class Settings(BaseSettings):
         return self.recipe_workdir / "bench"
 
     def create_folders(self) -> None:
-        for folder in (self.inbox, self.work, self.bench):
+        for folder in (self.work, self.bench):
             folder.mkdir(parents=True, exist_ok=True)

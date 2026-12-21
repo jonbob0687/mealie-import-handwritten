@@ -17,7 +17,8 @@ def test_error_rates():
 def test_readings_are_saved_and_rescored(tmp_path):
     samples, out = tmp_path / "samples", tmp_path / "out"
     samples.mkdir()
-    Image.new("RGB", (60, 40), "white").save(samples / "pie.jpg")
+    photo = samples / "pie.jpg"
+    Image.new("RGB", (60, 40), "white").save(photo)
     calls = []
 
     def transcriber(model):
@@ -28,7 +29,7 @@ def test_readings_are_saved_and_rescored(tmp_path):
         return transcribe
 
     def run(**options):
-        return list(run_bench(samples, out, ["m:1", "m:2"], transcriber, **options))
+        return list(run_bench([photo], samples, out, ["m:1", "m:2"], transcriber, **options))
 
     first = run()
     assert [r.model for r in first] == ["m:1", "m:2"]
@@ -42,6 +43,5 @@ def test_readings_are_saved_and_rescored(tmp_path):
 
     run(rerun=True)
     assert len(calls) == 4
-    assert run(match="cake") == []
     run(max_edge=500)
     assert len(calls) == 6

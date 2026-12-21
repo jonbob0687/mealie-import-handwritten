@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from .bench import run_bench
 from .config import Settings, check_local_model
 from .doctor import run_checks
-from .images import is_photo
 from .recognize import Recognizer
 
 BENCH_MODELS = ["qwen3-vl:4b-instruct", "qwen3-vl:8b-instruct", "gemma4:e4b-it-qat"]
@@ -64,11 +63,12 @@ def bench(
     rerun: Annotated[bool, typer.Option(help="Ignore saved readings.")] = False,
     match: Annotated[str, typer.Option(help="Only photos whose name contains this.")] = "",
 ) -> None:
-    """Compare models on the sample photos in RECIPE_WORKDIR/bench."""
+    """Compare models on your photos, scored against answer keys in RECIPE_WORKDIR/bench."""
     settings = load_settings()
     settings.create_folders()
-    if not any(is_photo(path) for path in settings.bench.iterdir()):
-        typer.echo(f"Put 5-10 sample photos in {settings.bench} first.", err=True)
+    photos = [path for path in settings.photos() if match in path.name]
+    if not photos:
+        typer.echo(f"No matching photos in {settings.recipe_workdir}.", err=True)
         raise typer.Exit(1)
     models = model or BENCH_MODELS
     try:
@@ -86,13 +86,13 @@ def bench(
         results = []
         try:
             for result in run_bench(
+                photos,
                 settings.bench,
                 settings.work / "bench",
                 [name],
                 lambda m: Recognizer(settings.ollama_host, m).transcribe,
                 max_edge,
                 rerun,
-                match,
             ):
                 results.append(result)
                 notes = [
