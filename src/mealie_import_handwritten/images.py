@@ -189,10 +189,17 @@ def limit_size(image: np.ndarray, max_edge: int) -> np.ndarray:
     return cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
 
-def shareable_copy(path: Path, target: Path, max_edge: int = 3000) -> Path:
-    """Write the whole photo, upright and without metadata such as GPS."""
+def shareable_copy(path: Path, target: Path, max_bytes: int = 950_000) -> Path:
+    """Write the whole photo, upright and without metadata such as GPS.
+
+    The size limit is for Mealie servers behind nginx, which refuses uploads over 1 MB by default.
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(limit_size(load_photo(path), max_edge)).save(target, quality=85)
+    photo = load_photo(path)
+    for max_edge in (3000, 2700, 2400, 2100, 1800, 1500, 1200):
+        Image.fromarray(limit_size(photo, max_edge)).save(target, quality=80)
+        if target.stat().st_size <= max_bytes:
+            break
     return target
 
 

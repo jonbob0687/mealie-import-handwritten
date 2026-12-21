@@ -8,6 +8,7 @@ from mealie_import_handwritten.images import (
     find_cards,
     load_photo,
     prepare_photo,
+    shareable_copy,
     straighten,
 )
 
@@ -100,4 +101,16 @@ def test_rotation_is_applied_and_metadata_removed(tmp_path):
     [card] = prepare_photo(source, tmp_path / "out", max_edge=300)
     with Image.open(card) as image:
         assert image.size == (200, 300)
+        assert not image.getexif()
+
+
+def test_shareable_copy_is_small_and_has_no_metadata(tmp_path):
+    source = tmp_path / "photo.jpg"
+    exif = Image.Exif()
+    exif.get_ifd(34853)[1] = "N"
+    noise = np.random.default_rng(0).integers(0, 255, (900, 1200, 3), np.uint8)
+    Image.fromarray(cv2.resize(noise, (4000, 3000))).save(source, exif=exif)
+    copy = shareable_copy(source, tmp_path / "out" / "copy.jpg", max_bytes=600_000)
+    assert copy.stat().st_size <= 600_000
+    with Image.open(copy) as image:
         assert not image.getexif()

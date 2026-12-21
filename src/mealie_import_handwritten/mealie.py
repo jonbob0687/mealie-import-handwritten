@@ -32,6 +32,8 @@ class Mealie:
             raise MealieError(f"no answer from Mealie ({error})") from error
         if reply.status_code == 403:
             raise MealieError(f"your Mealie user is not allowed to {method} {path}")
+        if reply.status_code == 413:
+            raise MealieError(f"{method} {path}: the server or its proxy says the file is too big")
         if not reply.is_success:
             raise MealieError(
                 f"{method} {path} failed: HTTP {reply.status_code} {reply.text[:300]}"
