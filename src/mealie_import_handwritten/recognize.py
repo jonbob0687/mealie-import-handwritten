@@ -16,6 +16,7 @@ TRANSCRIBE_PROMPT = (files(__package__) / "prompts" / "transcribe.txt").read_tex
 class Transcript:
     text: str
     seconds: float
+    looking: float  # part of seconds spent taking in the image and prompt
     truncated: bool  # the model hit its output limit, often because it got stuck repeating
 
 
@@ -36,5 +37,6 @@ class Recognizer:
         return Transcript(
             text=(reply.message.content or "").strip(),
             seconds=time.perf_counter() - started,
+            looking=(reply.prompt_eval_duration or 0) / 1e9,
             truncated=reply.done_reason == "length",
         )

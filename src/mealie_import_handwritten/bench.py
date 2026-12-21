@@ -61,6 +61,7 @@ class BenchResult:
     model: str
     cards: int
     seconds: float
+    looking: float | None  # None for readings saved before this was recorded
     truncated: bool
     cached: bool
     char_error: float | None
@@ -103,6 +104,7 @@ def run_bench(
                     "key": key,
                     "cards": len(cards),
                     "seconds": sum(reading.seconds for reading in readings),
+                    "looking": sum(reading.looking for reading in readings),
                     "truncated": any(reading.truncated for reading in readings),
                     "text": "\n\n".join(reading.text for reading in readings),
                 }
@@ -122,6 +124,7 @@ def run_bench(
                 model,
                 data["cards"],
                 data["seconds"],
+                data.get("looking"),
                 data["truncated"],
                 cached,
                 *scores,

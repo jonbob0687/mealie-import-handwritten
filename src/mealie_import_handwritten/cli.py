@@ -100,9 +100,10 @@ def bench(
                     for note, applies in (("saved", result.cached), ("CUT OFF", result.truncated))
                     if applies
                 ]
+                looking = "" if result.looking is None else f" ({result.looking:.0f}s looking)"
                 wrong = "-" if result.wrong_numbers is None else result.wrong_numbers
                 typer.echo(
-                    f"{name}  {result.photo}  cards {result.cards}  {result.seconds:.0f}s"
+                    f"{name}  {result.photo}  cards {result.cards}  {result.seconds:.0f}s{looking}"
                     f"  char errors {percent(result.char_error)}"
                     f"  word errors {percent(result.word_error)}"
                     f"  wrong numbers {wrong}" + (f"  ({', '.join(notes)})" if notes else "")

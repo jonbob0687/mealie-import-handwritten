@@ -31,7 +31,7 @@ def test_readings_are_saved_and_rescored(tmp_path):
     def transcriber(model):
         def transcribe(image):
             calls.append(model)
-            return Transcript("1 c sugar", 2.0, False)
+            return Transcript("1 c sugar", 2.0, 1.5, False)
 
         return transcribe
 
@@ -40,6 +40,7 @@ def test_readings_are_saved_and_rescored(tmp_path):
 
     first = run()
     assert [r.model for r in first] == ["m:1", "m:2"]
+    assert first[0].looking == 1.5
     assert first[0].char_error is None and not first[0].cached
     assert first[0].text_file.read_text("utf-8") == "1 c sugar"
 
