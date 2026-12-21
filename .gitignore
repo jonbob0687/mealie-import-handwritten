@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# mealie-import-handwritten
+# Personal photos and working data belong outside the repo. This is only a backstop.
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.heif
+*.webp
+*.tif
+*.tiff
+*.sqlite
+*.sqlite3
+/workdir/
+.claude/settings.local.json
+!.env.example

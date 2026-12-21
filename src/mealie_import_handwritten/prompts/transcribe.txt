@@ -1,0 +1,12 @@
+This photo shows a handwritten recipe. Copy the writing exactly as it appears.
+
+Rules:
+- Write one output line for each handwritten line, from top to bottom.
+- If there are two columns, copy the whole left column first, then the right column.
+- Include everything written: title, notes in corners and margins, temperatures, times, names.
+- Keep abbreviations, spelling, fractions and capital letters exactly as written. Do not change "T" to "t" or "t" to "T": they mean different things.
+- Write [?] in place of any word or number you cannot read. Never guess.
+- Do not add, complete, explain, translate or correct anything.
+- Ignore printed decoration and anything in the background.
+
+Reply with the copied text only.
