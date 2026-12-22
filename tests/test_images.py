@@ -75,6 +75,24 @@ def test_facing_page_is_cropped_at_the_spine():
     assert 455 < left < 500 and abs(right - 1100) < 8
 
 
+def test_shadow_across_the_page_does_not_move_the_crop_into_the_text():
+    photo = table()
+    photo[100:800, :1000] = PAPER
+    # The full page starts at 350, but its shadow is darkest 90 pixels further in.
+    shadow = np.interp(np.arange(350, 1000), [350, 356, 440, 600, 1000], [0, 35, 60, 25, 15])
+    photo[100:800, 350:1000] = (photo[100:800, 350:1000] - shadow[None, :, None]).astype(np.uint8)
+    left, _, right, _ = find_book_page(photo)
+    assert 300 < left <= 356 and abs(right - 1000) < 8
+
+
+def test_page_separated_from_the_facing_page_by_a_dark_spine():
+    photo = table()
+    photo[100:800, 100:700] = PAPER
+    photo[100:800, 712:1200] = PAPER
+    left, _, right, _ = find_book_page(photo)
+    assert 60 < left <= 100 and 700 <= right < 740
+
+
 def test_other_photos_are_not_treated_as_books():
     assert find_book_page(table()) is None
     assert find_book_page(open_book(shade=0)) is None  # no spine

@@ -24,7 +24,8 @@ local vision model. This repository is **public**.
   cards (`find_cards`), else keeps the whole photo. Cautious by design: a wrong crop loses text.
 - `recognize.py` + `prompts/transcribe.txt` page image -> verbatim text through Ollama
 - `structure.py` transcripts -> recipes. The model finds titles and sorts words into fields; code
-  checks that no words were added or lost. Raise `SORTING_VERSION` after changing it.
+  checks that no words were added or lost. Raise `SORTING_VERSION` only when what the model is asked
+  changes; the checks run again every time.
 - `conventions.py` amounts, units and temperatures; `mealie.py` API client and recipe body
 - `foods.py` links ingredients to existing Mealie foods; never creates foods, never drops words
 - `pipeline.py` runs the stages and saves results in `RECIPE_WORKDIR/work`. `uploads.json` there is

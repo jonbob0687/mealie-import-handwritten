@@ -1,5 +1,6 @@
 """Turn a raw phone photo into one evenly lit image per notebook page or recipe card."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import cv2
@@ -20,6 +21,9 @@ _MIN_RECTANGULARITY = 0.85  # contour area / area of its rotated bounding box
 _MIN_SIZE_RATIO = 0.35  # smallest card / largest card
 _MARGIN = 0.02
 _MIN_SPINE_DIP = 10  # how much darker than the paper around it a spine must be (0-255)
+_MIN_SPLIT_PAGE_AREA = 0.15  # of the photo, for a page separated from its facing page by the spine
+_SHADOW_REACH = 0.12  # of the paper's width: how far a shadow's darkest part may be from the spine
+_MIN_EDGE_SLOPE = 1.5  # brightness change per pixel at the spine's edge
 _SPINE_MARGIN = 0.04  # of the page width, because writing often runs into the spine
 
 
@@ -49,6 +53,26 @@ def _smooth(row: np.ndarray, sigma: float) -> np.ndarray:
     return cv2.GaussianBlur(row.reshape(1, -1).astype(np.float32), (0, 0), sigma).ravel()
 
 
+def _page_beside_slice(
+    contours: Sequence[np.ndarray], page: np.ndarray, shape: tuple[int, ...], scale: float
+) -> tuple[int, int, int, int] | None:
+    """Return the page if a dark spine separates it from a slice of the facing page."""
+    if cv2.contourArea(page) < _MIN_SPLIT_PAGE_AREA * shape[0] * shape[1]:
+        return None
+    x, y, w, h = cv2.boundingRect(page)
+    for other in contours:
+        left, top, width, height = cv2.boundingRect(other)
+        at_edge = left <= 2 or left + width >= shape[1] - 2
+        gap = max(left - (x + w), x - (left + width))
+        shared = min(y + h, top + height) - max(y, top)
+        if other is not page and at_edge and gap <= 0.05 * w and shared >= 0.7 * h:
+            margin = round(_SPINE_MARGIN * w)
+            right, bottom = min(x + w + margin, shape[1]), min(y + h + margin, shape[0])
+            x, y = max(x - margin, 0), max(y - margin, 0)
+            return round(x / scale), round(y / scale), round(right / scale), round(bottom / scale)
+    return None
+
+
 def find_book_page(photo: np.ndarray) -> tuple[int, int, int, int] | None:
     """Find the full page of an open book whose facing page is cut off by the photo's edge.
 
@@ -64,6 +88,8 @@ def find_book_page(photo: np.ndarray) -> tuple[int, int, int, int] | None:
     left, top, width, height = cv2.boundingRect(paper)
     cut_left = left <= 2
     cut_right = left + width >= mask.shape[1] - 2
+    if not cut_left and not cut_right:
+        return _page_beside_slice(contours, paper, mask.shape, scale)
     if cv2.contourArea(paper) < _MIN_SINGLE_AREA * mask.size or cut_left == cut_right:
         return None
 
@@ -78,8 +104,20 @@ def find_book_page(photo: np.ndarray) -> tuple[int, int, int, int] | None:
     if dip[spine] < _MIN_SPINE_DIP:
         return None
 
+    # A shadow can fall across the page, with its darkest part well inside the text. The spine is
+    # then the sharp edge where the shadow starts, on the side of the facing page.
+    reach = round(_SHADOW_REACH * width)
+    slope = np.gradient(brightness)
+    if cut_left:
+        first = max(spine - reach, 0)
+        edge = first + int(slope[first : spine + 1].argmin())
+    else:
+        edge = spine + int(slope[spine : spine + reach].argmax())
     page_width = width - spine if cut_left else spine
     margin = round(_SPINE_MARGIN * page_width)
+    # When they are close, the margin already covers the gap.
+    if abs(slope[edge]) >= _MIN_EDGE_SLOPE and abs(edge - spine) > 1.5 * margin:
+        spine = edge
     page = np.zeros_like(mask)
     cv2.drawContours(page, [paper], -1, 255, cv2.FILLED)
     if cut_left:

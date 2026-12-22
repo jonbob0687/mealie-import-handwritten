@@ -12,9 +12,11 @@ from .recognize import Recognizer, load_prompt
 
 TITLES_PROMPT = load_prompt("titles.txt")
 ORGANIZE_PROMPT = load_prompt("organize.txt")
-SORTING_VERSION = "3"  # raise when this file changes, so saved results are made again
+SORTING_VERSION = "3"  # raise when what the model is asked changes, so saved answers are made again
 _STEP_NUMBER = r"^\s*(?:\d{1,2}[.)](?!\d)|[①-⑳])\s*"
 _PAGE_TURN = re.compile(r"\W*(?:continued|cont|next p(?:g|age)|over|see back)\W*", re.IGNORECASE)
+# "Apple Pie (cont)" at the top of a page is not a new recipe.
+_CONTINUED = re.compile(r".*\(\s*(?:cont|continued)\b[^)]*\)?\s*", re.IGNORECASE)
 # Words around servings and times that need not be repeated in Mealie's own fields.
 _LABELS = {"serves", "servings", "serving", "yields", "yield", "makes"} | {
     "prep",
@@ -111,7 +113,7 @@ def split_recipes(pages: Iterable[tuple[Page, list[int]]]) -> list[Draft]:
         if page.photo.rpartition("/")[0] != folder:
             folder = page.photo.rpartition("/")[0]
             current = None
-        starts = [start for start in titles if lines[start].strip()]
+        starts = [n for n in titles if lines[n].strip() and not _CONTINUED.fullmatch(lines[n])]
         pieces = [(None, lines[: starts[0]] if starts else lines)]
         for start, end in zip(starts, [*starts, len(lines)][1:], strict=True):
             pieces.append((lines[start].strip().rstrip(":"), lines[start + 1 : end]))
@@ -119,7 +121,9 @@ def split_recipes(pages: Iterable[tuple[Page, list[int]]]) -> list[Draft]:
             body = [
                 line.strip()
                 for line in body
-                if line.strip() and not _PAGE_TURN.fullmatch(line.strip())
+                if line.strip()
+                and not _PAGE_TURN.fullmatch(line.strip())
+                and not _CONTINUED.fullmatch(line.strip())
             ]
             if title is None and not body:
                 continue
@@ -178,6 +182,20 @@ def _tidy(recipe: Organized) -> None:
     recipe.notes = [note for note in recipe.notes if set(_words(note)) - known]
 
 
+def _drop_repeats(source: str, recipe: Organized) -> None:
+    """Remove instructions the model put among the ingredients as well as in the steps."""
+    extra = _words(_organized_text(recipe)) - _words(source)
+    kept = []
+    for entry in recipe.ingredients:
+        words = _words(entry.text)
+        repeated = words.total() >= 4 and words <= extra
+        if repeated and parse_quantity(entry.text) is None:
+            extra -= words
+        else:
+            kept.append(entry)
+    recipe.ingredients = kept
+
+
 def _as_written(draft: Draft) -> Organized:
     return Organized(
         servings="",
@@ -190,29 +208,36 @@ def _as_written(draft: Draft) -> Organized:
     )
 
 
-def organize(draft: Draft, model: Recognizer) -> Organized:
-    """Sort a recipe into fields. Anything doubtful is added to draft.flags."""
+def sort_words(draft: Draft, model: Recognizer) -> Organized | None:
+    """Ask the model to sort a recipe into fields. Its answer still has to be checked."""
     source = "\n".join(draft.lines)
     try:
-        recipe = Organized.model_validate_json(
-            model.ask(f"{ORGANIZE_PROMPT}\n\n{source}", Organized)
-        )
+        return Organized.model_validate_json(model.ask(f"{ORGANIZE_PROMPT}\n\n{source}", Organized))
     except ValidationError:
-        recipe = None
+        return None
+
+
+def check(draft: Draft, recipe: Organized | None) -> Organized:
+    """Clean up a sorted recipe. Anything doubtful is added to draft.flags."""
+    source = "\n".join(draft.lines)
     if recipe is not None:
         recipe.ingredients = [e for e in recipe.ingredients if e.text.strip()]
         recipe.steps = [e for e in recipe.steps if e.text.strip()]
         _tidy(recipe)
         for step in recipe.steps:
             step.text = re.sub(_STEP_NUMBER, "", step.text)
+        _drop_repeats(source, recipe)
         missing, added = compare_words(source, _organized_text(recipe))
         if len(missing) > _MAX_MISSING * sum(_words(source).values()):
             recipe = None
         else:
             if missing:
                 draft.flags.append(f"Left out when sorting: {', '.join(missing)}")
-            if added:
-                draft.flags.append(f"Not in the transcription: {', '.join(added)}")
+            known = _words(source)
+            if invented := [word for word in added if word not in known]:
+                draft.flags.append(f"Not in the transcription: {', '.join(invented)}")
+            if len(added) - len(invented) > 3:
+                draft.flags.append("Some text appears twice, such as in ingredients and in steps.")
     if recipe is None:
         draft.flags.append("Could not be sorted into ingredients and steps, so it is kept as text.")
         recipe = _as_written(draft)

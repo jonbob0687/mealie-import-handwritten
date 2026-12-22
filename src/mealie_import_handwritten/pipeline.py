@@ -21,8 +21,9 @@ from .structure import (
     Draft,
     Organized,
     Page,
+    check,
     find_titles,
-    organize,
+    sort_words,
     split_recipes,
 )
 
@@ -137,11 +138,11 @@ def build_recipes(
         saved = cache / f"recipe-{key[:16]}.json"
         data = _load(saved)
         if not data:
-            organized = organize(draft, model)
-            data = {"recipe": organized.model_dump(), "flags": draft.flags}
+            answer = sort_words(draft, model)
+            data = {"recipe": answer.model_dump() if answer else None}
             _save(saved, data)
-        draft.flags = data["flags"]
-        recipes.append(Recipe(draft, Organized.model_validate(data["recipe"])))
+        answer = Organized.model_validate(data["recipe"]) if data["recipe"] else None
+        recipes.append(Recipe(draft, check(draft, answer)))
     return recipes
 
 

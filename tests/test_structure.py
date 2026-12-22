@@ -3,9 +3,10 @@ import json
 from mealie_import_handwritten.structure import (
     Draft,
     Page,
+    check,
     compare_words,
     find_titles,
-    organize,
+    sort_words,
     split_recipes,
 )
 
@@ -73,7 +74,7 @@ def test_organize_flags_doubts_and_changes():
             notes=["(Serves 4)"],
         )
     )
-    recipe = organize(draft, model)
+    recipe = check(draft, sort_words(draft, model))
     assert [step.text for step in recipe.steps] == ["Heat oven to 950", "Bake well"]
     assert recipe.steps[0].section == "" and recipe.notes == []
     assert draft.flags == [
@@ -87,6 +88,25 @@ def test_organize_flags_doubts_and_changes():
 def test_text_is_kept_when_sorting_fails():
     for reply in ("{", organized(steps=[{"section": "", "text": "Boil"}])):
         draft = Draft("k", "Stew", ["2 c water", "3 c beans", "Boil"])
-        recipe = organize(draft, FakeModel(reply))
+        recipe = check(draft, sort_words(draft, FakeModel(reply)))
         assert recipe.steps[0].text == "2 c water\n3 c beans\nBoil"
         assert "kept as text" in draft.flags[-1]
+
+
+def test_continued_page_joins_the_recipe_before_it():
+    first, second = page("Pie\n1 c flour", "1.jpg"), page("Pie (cont)\nBake it", "2.jpg")
+    [pie] = split_recipes([(first, [0]), (second, [0])])
+    assert (pie.title, pie.lines) == ("Pie", ["1 c flour", "Bake it"])
+
+
+def test_steps_repeated_as_ingredients_are_removed():
+    draft = Draft("k", "Pie", ["1 c flour", "Preheat the oven to 350", "Mix 2 c milk in a bowl"])
+    ingredients = ["1 c flour", "2 c milk", "Preheat the oven to 350"]
+    steps = ["Preheat the oven to 350", "Mix 2 c milk in a bowl"]
+    reply = organized(
+        ingredients=[{"section": "", "text": text} for text in ingredients],
+        steps=[{"section": "", "text": text} for text in steps],
+    )
+    recipe = check(draft, sort_words(draft, FakeModel(reply)))
+    assert [entry.text for entry in recipe.ingredients] == ["1 c flour", "2 c milk"]
+    assert len(recipe.steps) == 2 and draft.flags == []
