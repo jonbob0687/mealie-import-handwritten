@@ -4,8 +4,9 @@ Import phone photos of handwritten recipes into a self-hosted [Mealie](https://m
 Handwriting is read by a vision model running on your own hardware through
 [Ollama](https://ollama.com). Photos and recipes are never sent to a cloud service.
 
-> **Status: early development.** Works end to end, but has been tried on only a small set of
-> recipes. Always compare the result with the photo.
+> **Status: early development.** Works end to end, but has been tried on only one notebook: 85 photos,
+> 111 recipes. Most pages had at least one misread word or amount, so always compare the result with
+> the photo.
 
 ## What it does
 
@@ -22,14 +23,15 @@ Handwriting is read by a vision model running on your own hardware through
 ### Review every recipe
 
 Models misread handwriting without noticing. The most common mistake so far is a whole number in front
-of a fraction: `1 1/2` read as `1/2`. **Check every amount against the attached photo before you remove
+of a fraction: `1 1/2` read as `1/2`. In a two-column ingredient list, a column can be missing. **Check every amount against the attached photo before you remove
 the `needs-review` tag.** The tool does not guess on your behalf:
 
 - A lone `T` or `t` (tablespoon or teaspoon) stays as written and is listed under "Please check".
 - Ranges, unreadable amounts and units your Mealie does not know stay as plain text.
 - Foods are matched to those already in Mealie, and new ones are never created. Without a clear match
   the name stays in the note. If you often see that, add the name as an alias of the right food.
-- Existing recipes in Mealie are never changed.
+- Existing recipes in Mealie are never changed. The tool does not look for duplicates either: a recipe
+  you already have is added again, and Mealie puts "(1)" after its name.
 
 ## Requirements
 
@@ -79,7 +81,8 @@ in Mealie and use `recipe-import run --redo "part of the title"`.
 ## Taking photos
 
 - Photograph every page, in order: photos are read in file name order, and a page without a recipe
-  name continues the recipe before it. Use subfolders to keep collections apart. For a notebook, fill the frame with one page at a time.
+  name continues the recipe before it. Use subfolders to keep collections apart.
+- For a notebook, fill the frame with one page at a time.
 - Use a plain, darker background, even light, and hold the phone directly above the page.
 
 ## Comparing models
