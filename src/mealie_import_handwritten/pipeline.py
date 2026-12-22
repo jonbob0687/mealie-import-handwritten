@@ -66,6 +66,11 @@ class Uploads:
     def all(self) -> list[dict]:
         return list(self._records.values())
 
+    def owns_address(self, key: str) -> bool:
+        """False if the recipe was deleted in Mealie and a later one was given its address."""
+        slug = self._records[key]["slug"]
+        return key == [k for k, record in self._records.items() if record["slug"] == slug][-1]
+
     def put(self, key: str, record: dict) -> None:
         self._records[key] = record
         _save(self._path, self._records)
@@ -196,7 +201,7 @@ def upload(
         record = uploads.get(draft.key)
         try:
             if record and redo and redo.lower() in draft.title.lower():
-                if mealie.exists(record["slug"]):
+                if uploads.owns_address(draft.key) and mealie.exists(record["slug"]):
                     say(f"{draft.title}: still in Mealie. Delete it there first, then redo it.")
                     continue
                 uploads.remove(draft.key)

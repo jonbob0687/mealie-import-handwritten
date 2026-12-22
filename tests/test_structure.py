@@ -110,3 +110,12 @@ def test_steps_repeated_as_ingredients_are_removed():
     recipe = check(draft, sort_words(draft, FakeModel(reply)))
     assert [entry.text for entry in recipe.ingredients] == ["1 c flour", "2 c milk"]
     assert len(recipe.steps) == 2 and draft.flags == []
+
+
+def test_ingredient_with_a_rough_amount_is_not_taken_for_a_step():
+    draft = Draft("k", "Pie", ["Add app. 1 cup chopped nuts"])
+    reply = organized(
+        ingredients=[{"section": "", "text": "app. 1 cup chopped nuts"}],
+        steps=[{"section": "", "text": "Add app. 1 cup chopped nuts"}],
+    )
+    assert len(check(draft, sort_words(draft, FakeModel(reply))).ingredients) == 1

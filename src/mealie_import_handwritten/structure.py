@@ -24,6 +24,7 @@ _LABELS = {"serves", "servings", "serving", "yields", "yield", "makes"} | {
     "total",
     "time",
 }
+_ROUGHLY = re.compile(r"^\W*(?:app(?:rox)?|about)\b\W*", re.IGNORECASE)
 _MAX_MISSING = 0.25  # of the words; beyond this the sorted version is not worth keeping
 
 
@@ -189,7 +190,7 @@ def _drop_repeats(source: str, recipe: Organized) -> None:
     for entry in recipe.ingredients:
         words = _words(entry.text)
         repeated = words.total() >= 4 and words <= extra
-        if repeated and parse_quantity(entry.text) is None:
+        if repeated and parse_quantity(_ROUGHLY.sub("", entry.text)) is None:
             extra -= words
         else:
             kept.append(entry)

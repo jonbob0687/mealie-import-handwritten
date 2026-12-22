@@ -67,15 +67,17 @@ class Foods:
                 if any(gap.strip() not in ("", "-", "&") for gap in between):
                     continue
                 food = self._by_key.get(_key(word[0] for word in span))
+                before = text[: span[0].start()]
                 if (
                     food is None
-                    or not self._starts_here(text[: span[0].start()])
+                    # "Chicken (boil w/ garlic powder)" is not garlic powder.
+                    or before.count("(") > before.count(")")
+                    or not self._starts_here(before)
                     or not self._ends_here(text[span[-1].end() :])
                 ):
                     continue
-                before = text[: span[0].start()].strip(" ,-")
                 after = text[span[-1].end() :].strip().lstrip(",").strip()
-                return Match(food, ", ".join(part for part in (before, after) if part))
+                return Match(food, ", ".join(part for part in (before.strip(" ,-"), after) if part))
         return None
 
     @staticmethod

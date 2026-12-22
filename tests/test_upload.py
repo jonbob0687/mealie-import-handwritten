@@ -164,6 +164,16 @@ def test_redo_needs_the_old_recipe_deleted(server, mealie, settings):
     assert send(settings, mealie, recipe, redo="stew")[0] == (1, 0)
 
 
+def test_redo_when_another_recipe_took_the_address(server, mealie, settings):
+    first, second = make_recipe("1.jpg"), make_recipe("2.jpg")
+    second.draft.key = "other"
+    send(settings, mealie, first)
+    server.recipes.clear()
+    send(settings, mealie, second)
+    assert send(settings, mealie, second, redo="stew")[0] == (0, 0)
+    assert send(settings, mealie, first, redo="stew")[0] == (1, 0)
+
+
 def test_readings_are_reused(settings):
     class Model:
         model = "m"

@@ -57,6 +57,7 @@ def test_match(text, food, note):
         "diced jalapenos",
         "butter-flavored chips",
         "garlic salt",
+        "cooked beans (boil w/ salt & garlic)",
         "powdered butter",
         "",
     ],
